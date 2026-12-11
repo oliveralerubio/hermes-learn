@@ -10,16 +10,6 @@ set -uo pipefail
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hermes-learn/config"
 [[ -f $CONF ]] && { set -a; . "$CONF"; set +a; }
 
-# Clave: ANTHROPIC_API_KEY, o una referencia de Muster (EXPLICAR_MUSTER_REF) que se inyecta
-# al arrancar sin escribirla en ningún archivo.
-if [[ -z ${ANTHROPIC_API_KEY:-} && -n ${EXPLICAR_MUSTER_REF:-} && -z ${_EXPLICAR_EN_MUSTER:-} ]]; then
-  export _EXPLICAR_EN_MUSTER=1
-  exec muster secret exec -y -q --agent "${EXPLICAR_MUSTER_AGENT:-claude}" \
-    --env "ANTHROPIC_API_KEY=$EXPLICAR_MUSTER_REF" -- "$0" "$@"
-fi
-API_KEY=${ANTHROPIC_API_KEY:-}
-unset ANTHROPIC_API_KEY _EXPLICAR_EN_MUSTER   # la clave no pasa a chromium ni a la voz
-
 MODEL="${EXPLICAR_MODEL:-claude-opus-5-5}"
 EFFORT="${EXPLICAR_EFFORT:-medium}"
 OUT_DIR="${EXPLICAR_DIR:-$HOME/Explicaciones}"
@@ -27,11 +17,27 @@ LIB="$OUT_DIR/.lib"          # mermaid, highlight.js y fuentes (locales, sin int
 WORK="${XDG_RUNTIME_DIR:-/tmp}/explicar"
 LOCK="$WORK/lock"
 mkdir -p "$OUT_DIR" "$WORK"
+notify() { omarchy-notification-send -g "󰧑" "$@" 2>/dev/null || notify-send "$@"; }
+
+# Clave: ANTHROPIC_API_KEY, o una referencia de Muster (EXPLICAR_MUSTER_REF) que se inyecta
+# al arrancar sin escribirla en ningún archivo. Si Muster falla, se avisa con su error.
+if [[ -z ${ANTHROPIC_API_KEY:-} && -n ${EXPLICAR_MUSTER_REF:-} && -z ${_EXPLICAR_EN_MUSTER:-} ]]; then
+  rm -f "$WORK/arranco"
+  _EXPLICAR_EN_MUSTER=1 muster secret exec -y -q --agent "${EXPLICAR_MUSTER_AGENT:-claude}" \
+    --env "ANTHROPIC_API_KEY=$EXPLICAR_MUSTER_REF" -- "$0" "$@" 2>"$WORK/muster.err"
+  rc=$?
+  if [[ $rc -ne 0 && ! -f $WORK/arranco ]]; then
+    notify -u critical "Explicar: no pude leer la clave en Muster" "$(head -c 300 "$WORK/muster.err")"
+  fi
+  exit $rc
+fi
+touch "$WORK/arranco"
+API_KEY=${ANTHROPIC_API_KEY:-}
+unset ANTHROPIC_API_KEY _EXPLICAR_EN_MUSTER   # la clave no pasa a chromium ni a la voz
 if [[ ! -f $LIB/mermaid.min.js ]]; then
   echo "explicar: faltan las librerías en $LIB — ejecuta ./install.sh" >&2
 fi
 
-notify() { omarchy-notification-send -g "󰧑" "$@" 2>/dev/null || notify-send "$@"; }
 
 # Evita dos explicaciones a la vez
 exec 9>"$LOCK"
