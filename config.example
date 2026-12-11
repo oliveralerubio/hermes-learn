@@ -11,8 +11,12 @@ EXPLICAR_VOICE=Leda
 #EXPLICAR_STYLE=profesora joven y entusiasta explicando a un amigo, cálida y clara
 
 # Modelo que escribe la lámina y el guion (vía Hermes Agent)
-#EXPLICAR_MODEL=anthropic/claude-haiku-5.5
+# Sin modelo ni proveedor se usa el de tu perfil de Hermes
+#EXPLICAR_MODEL=anthropic/claude-sonnet-5.5
 #EXPLICAR_PROVIDER=nous
+#EXPLICAR_REASONING=medium
+# Voz de respaldo si Gemini falla: un comando que recibe la ruta del guion
+#EXPLICAR_VOZ_RESPALDO=voz-local
 
 # Carpeta del historial
 #EXPLICAR_DIR=$HOME/Explicaciones

@@ -4,7 +4,7 @@
 
 `hermes-learn` es un atajo de escritorio (pensado para Linux con Wayland/Hyprland) que toma lo último del portapapeles, sea texto, código, un error o una captura de pantalla, y:
 
-1. **Lo explica en una lámina HTML visual** con [Hermes Agent](https://hermes-agent.nousresearch.com) y un modelo rápido (Claude Haiku por defecto). Usa diagramas Mermaid animados, pasos, tarjetas, comparaciones, post-its, líneas de tiempo y dibujos SVG. Se abre en una ventanita flotante.
+1. **Lo explica en una lámina HTML visual** con [Hermes Agent](https://hermes-agent.nousresearch.com) y el modelo por defecto de tu perfil de Hermes. Usa diagramas Mermaid animados, pasos, tarjetas, comparaciones, post-its, líneas de tiempo y dibujos SVG. Se abre en una ventanita flotante.
 2. **Lo narra en voz alta** con **Gemini 3.8 Flash TTS**. El guion no es el mismo texto de la lámina: está escrito para el oído y va señalando lo que ves ("fíjate en el diagrama…"). El audio se reproduce *en streaming*, así que empieza a sonar ~0,3 s después de abrirse la ventana.
 
 Son dos canales de aprendizaje al mismo tiempo: vista y oído.
@@ -31,7 +31,7 @@ Son dos canales de aprendizaje al mismo tiempo: vista y oído.
 
 ```mermaid
 flowchart LR
-  A["Portapapeles<br/>texto o captura"] --> B["hermes chat --oneshot<br/>(Haiku)"]
+  A["Portapapeles<br/>texto o captura"] --> B["hermes chat --oneshot"]
   B --> C["HTML de la lámina"]
   B --> D["===GUION===<br/>texto para el oído"]
   C --> E["Plantilla + tema<br/>Mermaid, animaciones"]
@@ -72,8 +72,10 @@ Todo se configura en `~/.config/hermes-learn/config` o con variables de entorno 
 | `GEMINI_API_KEY` | — | Voz (Gemini TTS) |
 | `EXPLICAR_VOICE` | `Leda` | Voz prediseñada o `voice_…` propia |
 | `EXPLICAR_STYLE` | profe joven, cálida | Estilo de locución |
-| `EXPLICAR_MODEL` | `anthropic/claude-haiku-5.5` | Modelo que escribe la lámina |
-| `EXPLICAR_PROVIDER` | `nous` | Proveedor en Hermes |
+| `EXPLICAR_MODEL` | (el de Hermes) | Modelo que escribe la lámina |
+| `EXPLICAR_PROVIDER` | (el de Hermes) | Proveedor en Hermes |
+| `EXPLICAR_REASONING` | `medium` | Esfuerzo de razonamiento |
+| `EXPLICAR_VOZ_RESPALDO` | (vacío) | Comando que lee el guion si Gemini falla (recibe la ruta del `.txt`) |
 | `EXPLICAR_DIR` | `~/Explicaciones` | Historial |
 | `EXPLICAR_VOZ` | `1` | `0` = solo HTML |
 

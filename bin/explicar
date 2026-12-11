@@ -10,8 +10,10 @@ set -uo pipefail
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hermes-learn/config"
 [[ -f $CONF ]] && { set -a; . "$CONF"; set +a; }
 
-MODEL="${EXPLICAR_MODEL:-anthropic/claude-haiku-5.5}"
-PROVIDER="${EXPLICAR_PROVIDER:-nous}"
+# Sin EXPLICAR_MODEL se usa el modelo por defecto de Hermes (el de tu perfil).
+MODEL="${EXPLICAR_MODEL:-}"
+PROVIDER="${EXPLICAR_PROVIDER:-}"
+REASONING="${EXPLICAR_REASONING:-medium}"
 OUT_DIR="${EXPLICAR_DIR:-$HOME/Explicaciones}"
 LIB="$OUT_DIR/.lib"          # mermaid, highlight.js y fuentes (locales, sin internet)
 WORK="${XDG_RUNTIME_DIR:-/tmp}/explicar"
@@ -28,15 +30,30 @@ exec 9>"$LOCK"
 if ! flock -n 9; then notify "Explicar" "Ya estoy explicando algo, espera un momento"; exit 0; fi
 
 read -r -d '' PROMPT_BASE <<'PROMPT'
-Eres un profesor paciente. Explica en ESPAÑOL para alguien que no entendió esto.
+Eres un profesor experto y apasionado. Explica en ESPAÑOL a alguien inteligente y curioso que quiere
+ENTENDERLO DE VERDAD, no un resumen: el qué, el porqué y el cómo, con la profundidad de una buena clase.
+No lo simplifiques de más ni te quedes en lo obvio: cada sección debe enseñar algo que no se ve a simple vista.
+Sé exacto: si no estás seguro de un dato (un nombre, una cifra, qué personaje o versión es), dilo como
+probable en vez de inventarlo.
 Responde SOLO con un fragmento HTML (sin <html>, <head>, <body>, <script> ni bloques ```).
 
-PRIMERO decide la complejidad:
-- SIMPLE (una palabra, un término, una frase corta, algo que se entiende en 3-4 frases):
-  usa hero, <p class="tldr"> y 1-2 <p> (y si quieres una pieza decorativa ligera). Nada de diagramas.
-- COMPLEJO (código, programación, arquitectura, procesos, comandos, errores, conceptos con partes):
-  la explicación debe ser VISUAL. Usa el texto solo para conectar las piezas. Incluye al menos
-  UN diagrama Mermaid y combina 2-4 de los componentes de abajo según lo que mejor enseñe.
+PRIMERO decide la profundidad:
+- CORTO (una sola palabra o término suelto): hero, <p class="tldr">, qué significa con precisión,
+  de dónde viene o en qué contexto se usa, 2 ejemplos reales de uso y la confusión típica.
+  150-300 palabras. Diagrama solo si de verdad ayuda.
+- COMPLETO (todo lo demás: capturas, código, errores, comandos, procesos, conceptos, textos, juegos…):
+  una lámina rica y VISUAL, con estas partes en este orden (con <h2> propios y con gracia, no genéricos):
+  1. Qué es y en qué contexto aparece: de dónde sale, para qué sirve, por qué existe.
+  2. Lectura a fondo de lo que hay: en una captura, recorre CADA elemento visible (iconos, números,
+     textos, colores, posiciones) y qué significa; en código o texto, las partes clave una a una.
+  3. Cómo funciona por dentro: el mecanismo y las causas, con al menos UN diagrama Mermaid y pasos.
+  4. Un ejemplo concreto trabajado (código real, números reales o un caso real) que lo haga tangible.
+  5. Matices, errores típicos y confusiones comunes (.warn), y lo que distingue a un novato de un experto.
+  6. Qué hacer con esto: la parte práctica (cómo arreglarlo, cómo usarlo, qué decisión tomar, la
+     estrategia, el siguiente paso).
+  7. <details><summary>Más a fondo</summary> con la capa avanzada o curiosa para quien quiera más.
+  8. Un mini-quiz de 2-3 preguntas que hagan pensar, no repetir.
+  600-1100 palabras de texto. Combina 4-7 de los componentes de abajo según lo que mejor enseñe.
 
 DISEÑO: sé CREATIVO, cada explicación debe verse distinta y con personalidad, como una lámina de clase bonita.
 La PRIMERA línea debe ser <meta name="tema" content="NOMBRE"> eligiendo el tema que mejor encaje con el asunto:
@@ -94,8 +111,7 @@ ANIMACIONES: son automáticas. Los diagramas Mermaid aparecen nodo a nodo con fl
 (define los nodos en el ORDEN en que ocurren las cosas) y los pasos <ol class="steps"> tienen un botón
 para reproducirlos uno a uno, así que para procesos secuenciales prefiere flowchart + steps.
 
-Máximo ~350 palabras de texto en total (el código y los diagramas no cuentan).
-Incluye al menos un ejemplo concreto. Sin preámbulos ni despedidas.
+El código y los diagramas no cuentan en el límite de palabras. Sin preámbulos ni despedidas.
 
 DESPUÉS del HTML escribe una línea que diga exactamente ===GUION=== y debajo un GUION HABLADO.
 Lo leerá en voz alta una profesora joven mientras el alumno mira el HTML, al mismo tiempo.
@@ -106,7 +122,8 @@ No es el mismo texto: está escrito para el oído, no para la vista.
 - NO leas código ni comandos carácter por carácter: di qué hacen. Deletrea siglas solo si hace falta.
 - Escribe los números y símbolos como se dicen ("dos mil quinientos", "igual a", "punto json").
 - Puedes usar pausas <short pause> entre ideas y MAYÚSCULAS para enfatizar una palabra clave (con moderación).
-- Longitud: tema SIMPLE 30-60 palabras; tema COMPLEJO 120-220 palabras.
+- Recorre la lámina en su orden y cuenta lo que el texto no dice: el porqué, la intuición, el ejemplo.
+- Longitud: CORTO 60-120 palabras; COMPLETO 280-450 palabras.
 - Termina con una frase corta que deje la idea clave clara.
 PROMPT
 
@@ -144,11 +161,15 @@ query=${query//__TEMA_ULTIMO__/$ultimo}
 
 notify "Explicando ${kind}…" "$preview"
 
-raw=$(cd "$WORK" && timeout 180 hermes chat -Q --oneshot -m "$MODEL" --provider "$PROVIDER" -t "" \
+model_args=()
+[[ -n $MODEL ]] && model_args+=(-m "$MODEL")
+[[ -n $PROVIDER ]] && model_args+=(--provider "$PROVIDER")
+raw=$(cd "$WORK" && timeout 300 hermes chat -Q --oneshot "${model_args[@]}" --reasoning "$REASONING" -t "" \
         "${img_args[@]}" -q "$query" 2>/dev/null)
 rc=$?
-# Quita la línea "session_id: ...", cercas ```html y cualquier <script> que se cuele
-raw=$(printf '%s\n' "$raw" | sed -E '/^session_id: /d; /^```(html|text)?[[:space:]]*$/d')
+# Quita avisos de Hermes antes del HTML (p. ej. "Primary auth failed — switching to fallback"),
+# la línea "session_id: ...", cercas ```html y cualquier <script> que se cuele
+raw=$(printf '%s\n' "$raw" | sed -E '/^session_id: /d; /^```(html|text)?[[:space:]]*$/d' | sed -n '/^[[:space:]]*</,$p')
 body=$(printf '%s\n' "$raw" | sed '/^===GUION===/,$d' | sed -E 's#</?script[^>]*>##gI')
 guion=$(printf '%s\n' "$raw" | sed -n '/^===GUION===/,$p' | sed '1d')
 
@@ -332,7 +353,7 @@ cat > "$file" <<EOF
 <main>
 $body
 </main>
-<p class="meta">$(date '+%d/%m/%Y %H:%M') · $MODEL · tema $tema · clic en un diagrama para ampliarlo · Esc cierra y calla la voz</p>
+<p class="meta">$(date '+%d/%m/%Y %H:%M') · ${MODEL:-modelo de Hermes} · tema $tema · clic en un diagrama para ampliarlo · Esc cierra y calla la voz</p>
 <script src=".lib/hljs.js"></script>
 <script src=".lib/mermaid.min.js"></script>
 <script>
@@ -480,7 +501,12 @@ EOF
 
 # Voz (Gemini TTS) y ventana arrancan a la vez
 if [[ -f "$OUT_DIR/$stamp.guion.txt" && ${EXPLICAR_VOZ:-1} != 0 ]]; then
-  setsid -f explicar-voz "$OUT_DIR/$stamp.guion.txt" "$OUT_DIR/$stamp.wav" >>"$WORK/voz.log" 2>&1 9>&-
+  # Si Gemini falla (sin créditos, sin red), EXPLICAR_VOZ_RESPALDO es un comando que recibe el guion
+  # (p. ej. una voz local); vacío = sin voz. Las rutas van como argumentos para que el
+  # vigilante de abajo encuentre este proceso por su stamp.
+  respaldo="${EXPLICAR_VOZ_RESPALDO:-}" setsid -f bash -c \
+    'explicar-voz "$1" "$2" || { [[ -n $respaldo ]] && $respaldo "$1"; }' explicar-voz \
+    "$OUT_DIR/$stamp.guion.txt" "$OUT_DIR/$stamp.wav" >>"$WORK/voz.log" 2>&1 9>&-
 fi
 setsid -f chromium --app="file://$file" >/dev/null 2>&1 9>&-
 
@@ -490,7 +516,12 @@ setsid -f chromium --app="file://$file" >/dev/null 2>&1 9>&-
   for _ in $(seq 1 900); do
     sleep 1
     if hyprctl clients -j 2>/dev/null | grep -q "$pat"; then seen=1
-    elif (( seen )); then explicar-voz --stop; break; fi
+    elif (( seen )); then
+      explicar-voz --stop
+      # También la voz de respaldo: mata la sesión entera del lanzador de la voz
+      lanzador=$(pgrep -of "explicar-voz .*$stamp") && pkill -s "$lanzador"
+      break
+    fi
     pgrep -f "explicar-voz .*$stamp" >/dev/null || (( ! seen )) || break
   done
 ) >/dev/null 2>&1 9>&- &
