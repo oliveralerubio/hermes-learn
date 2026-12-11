@@ -14,11 +14,10 @@ say() { printf '\033[1;35m▸\033[0m %s\n' "$*"; }
 
 # Dependencias
 missing=()
-for c in hermes chromium wl-paste curl python3 pw-cat; do command -v "$c" >/dev/null || missing+=("$c"); done
+for c in chromium wl-paste curl jq python3 pw-cat; do command -v "$c" >/dev/null || missing+=("$c"); done
 command -v magick >/dev/null || echo "  (opcional) falta imagemagick: las capturas no se reducirán"
 if ((${#missing[@]})); then
   echo "Faltan: ${missing[*]}"
-  echo "  hermes   → https://hermes-agent.nousresearch.com"
   echo "  wl-paste → wl-clipboard · pw-cat → pipewire"
   exit 1
 fi

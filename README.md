@@ -4,7 +4,7 @@
 
 `hermes-learn` es un atajo de escritorio (pensado para Linux con Wayland/Hyprland) que toma lo último del portapapeles, sea texto, código, un error o una captura de pantalla, y:
 
-1. **Lo explica en una lámina HTML visual** con [Hermes Agent](https://hermes-agent.nousresearch.com) y el modelo por defecto de tu perfil de Hermes. Usa diagramas Mermaid animados, pasos, tarjetas, comparaciones, post-its, líneas de tiempo y dibujos SVG. Se abre en una ventanita flotante.
+1. **Lo explica en una lámina HTML visual** con Claude Opus 5.5 llamado directo a la API de Anthropic. Usa diagramas Mermaid animados, pasos, tarjetas, comparaciones, post-its, líneas de tiempo y dibujos SVG. Se abre en una ventanita flotante.
 2. **Lo narra en voz alta** con **Gemini 3.8 Flash TTS**. El guion no es el mismo texto de la lámina: está escrito para el oído y va señalando lo que ves ("fíjate en el diagrama…"). El audio se reproduce *en streaming*, así que empieza a sonar ~0,3 s después de abrirse la ventana.
 
 Son dos canales de aprendizaje al mismo tiempo: vista y oído.
@@ -31,7 +31,7 @@ Son dos canales de aprendizaje al mismo tiempo: vista y oído.
 
 ```mermaid
 flowchart LR
-  A["Portapapeles<br/>texto o captura"] --> B["hermes chat --oneshot"]
+  A["Portapapeles<br/>texto o captura"] --> B["API de Anthropic<br/>(Claude Opus)"]
   B --> C["HTML de la lámina"]
   B --> D["===GUION===<br/>texto para el oído"]
   C --> E["Plantilla + tema<br/>Mermaid, animaciones"]
@@ -44,7 +44,7 @@ Una sola llamada al modelo devuelve las dos piezas. La plantilla aporta todo el 
 
 ## Instalación
 
-Requisitos: [Hermes Agent](https://hermes-agent.nousresearch.com) configurado, `chromium`, `wl-clipboard`, `pipewire` (`pw-cat`), `python3`, `curl` y, opcionalmente, `imagemagick`.
+Requisitos: una clave de la API de Anthropic, `chromium`, `jq`, `wl-clipboard`, `pipewire` (`pw-cat`), `python3`, `curl` y, opcionalmente, `imagemagick`.
 
 ```bash
 git clone https://github.com/oliveralerubio/hermes-learn
@@ -54,7 +54,7 @@ cd hermes-learn
 
 Después:
 
-1. Pon tu `GEMINI_API_KEY` en `~/.config/hermes-learn/config` (o expórtala en tu entorno).
+1. Pon tu `ANTHROPIC_API_KEY` (o `EXPLICAR_MUSTER_REF`) y tu `GEMINI_API_KEY` en `~/.config/hermes-learn/config` (o expórtala en tu entorno).
 2. *(Opcional)* Crea tu propia voz: `scripts/create_voice.py "A calm British narrator in his 50s…" en-GB male`
 3. Asigna un atajo. En Hyprland (Lua):
    ```lua
@@ -72,9 +72,10 @@ Todo se configura en `~/.config/hermes-learn/config` o con variables de entorno 
 | `GEMINI_API_KEY` | — | Voz (Gemini TTS) |
 | `EXPLICAR_VOICE` | `Leda` | Voz prediseñada o `voice_…` propia |
 | `EXPLICAR_STYLE` | profe joven, cálida | Estilo de locución |
-| `EXPLICAR_MODEL` | (el de Hermes) | Modelo que escribe la lámina |
-| `EXPLICAR_PROVIDER` | (el de Hermes) | Proveedor en Hermes |
-| `EXPLICAR_REASONING` | `medium` | Esfuerzo de razonamiento |
+| `ANTHROPIC_API_KEY` | — | Clave de Claude |
+| `EXPLICAR_MUSTER_REF` | (vacío) | Referencia de Muster con la clave, si no está en `ANTHROPIC_API_KEY` |
+| `EXPLICAR_MODEL` | `claude-opus-5-5` | Modelo que escribe la lámina |
+| `EXPLICAR_EFFORT` | `medium` | Esfuerzo de razonamiento (`low` a `max`) |
 | `EXPLICAR_VOZ_RESPALDO` | (vacío) | Comando que lee el guion si Gemini falla (recibe la ruta del `.txt`) |
 | `EXPLICAR_DIR` | `~/Explicaciones` | Historial |
 | `EXPLICAR_VOZ` | `1` | `0` = solo HTML |
@@ -84,7 +85,7 @@ Todo se configura en `~/.config/hermes-learn/config` o con variables de entorno 
 ## Archivos
 
 ```
-bin/explicar             atajo principal: portapapeles → Hermes → HTML + voz
+bin/explicar             atajo principal: portapapeles → Claude → HTML + voz
 bin/explicar-voz         Gemini TTS en streaming → pw-cat (+ .wav)
 scripts/create_voice.py  crea una voz con Gemini Voice design
 scripts/fetch_fonts.py   descarga las fuentes (Google Fonts) para uso offline

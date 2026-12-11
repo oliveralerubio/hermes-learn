@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # explicar — hermes-learn
-# Explica lo último del portapapeles (texto o captura) con Hermes Agent como una
+# Explica lo último del portapapeles (texto o captura) con Claude (API de Anthropic) como una
 # lámina HTML visual (Mermaid, pasos, tarjetas, temas) y, a la vez, una voz
 # (Gemini TTS) lee un guion pensado para el oído.
 # https://github.com/oliveralerubio/hermes-learn
@@ -10,10 +10,18 @@ set -uo pipefail
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hermes-learn/config"
 [[ -f $CONF ]] && { set -a; . "$CONF"; set +a; }
 
-# Sin EXPLICAR_MODEL se usa el modelo por defecto de Hermes (el de tu perfil).
-MODEL="${EXPLICAR_MODEL:-}"
-PROVIDER="${EXPLICAR_PROVIDER:-}"
-REASONING="${EXPLICAR_REASONING:-medium}"
+# Clave: ANTHROPIC_API_KEY, o una referencia de Muster (EXPLICAR_MUSTER_REF) que se inyecta
+# al arrancar sin escribirla en ningún archivo.
+if [[ -z ${ANTHROPIC_API_KEY:-} && -n ${EXPLICAR_MUSTER_REF:-} && -z ${_EXPLICAR_EN_MUSTER:-} ]]; then
+  export _EXPLICAR_EN_MUSTER=1
+  exec muster secret exec -y -q --agent "${EXPLICAR_MUSTER_AGENT:-claude}" \
+    --env "ANTHROPIC_API_KEY=$EXPLICAR_MUSTER_REF" -- "$0" "$@"
+fi
+API_KEY=${ANTHROPIC_API_KEY:-}
+unset ANTHROPIC_API_KEY _EXPLICAR_EN_MUSTER   # la clave no pasa a chromium ni a la voz
+
+MODEL="${EXPLICAR_MODEL:-claude-opus-5-5}"
+EFFORT="${EXPLICAR_EFFORT:-medium}"
 OUT_DIR="${EXPLICAR_DIR:-$HOME/Explicaciones}"
 LIB="$OUT_DIR/.lib"          # mermaid, highlight.js y fuentes (locales, sin internet)
 WORK="${XDG_RUNTIME_DIR:-/tmp}/explicar"
@@ -128,12 +136,14 @@ No es el mismo texto: está escrito para el oído, no para la vista.
 PROMPT
 
 types=$(wl-paste --list-types 2>/dev/null || true)
-img_args=()
+img=""
 if grep -q '^image/' <<<"$types"; then
   kind="captura"
-  wl-paste --type "$(grep -m1 '^image/' <<<"$types")" > "$WORK/clip.raw"
-  magick "$WORK/clip.raw" -resize '1400x1400>' "$WORK/clip.png" 2>/dev/null || cp "$WORK/clip.raw" "$WORK/clip.png"
-  img_args=(--image "$WORK/clip.png")
+  tipo=$(grep -m1 '^image/' <<<"$types")
+  wl-paste --type "$tipo" > "$WORK/clip.raw"
+  if magick "$WORK/clip.raw" -resize '1400x1400>' "$WORK/clip.png" 2>/dev/null; then img_tipo=image/png
+  else cp "$WORK/clip.raw" "$WORK/clip.png"; img_tipo=$tipo; fi
+  img="$WORK/clip.png"
   query="$PROMPT_BASE
 
 Explica lo que se ve en esta captura de pantalla (texto, error, código, gráfico o concepto que aparezca)."
@@ -161,22 +171,48 @@ query=${query//__TEMA_ULTIMO__/$ultimo}
 
 notify "Explicando ${kind}…" "$preview"
 
-model_args=()
-[[ -n $MODEL ]] && model_args+=(-m "$MODEL")
-[[ -n $PROVIDER ]] && model_args+=(--provider "$PROVIDER")
-raw=$(cd "$WORK" && timeout 300 hermes chat -Q --oneshot "${model_args[@]}" --reasoning "$REASONING" -t "" \
-        "${img_args[@]}" -q "$query" 2>/dev/null)
+if [[ -z $API_KEY ]]; then
+  notify -u critical "Explicar: falta la clave" "Define ANTHROPIC_API_KEY o EXPLICAR_MUSTER_REF en $CONF"
+  exit 1
+fi
+
+# Petición a la API de Anthropic (Messages). Con fallbacks "default", si el modelo
+# rechaza la petición por seguridad, la API la reintenta sola con otro modelo.
+printf '%s' "$query" > "$WORK/consulta.txt"
+python3 -I - "$MODEL" "$EFFORT" "$WORK/consulta.txt" "$img" "${img_tipo:-}" > "$WORK/peticion.json" <<'PY'
+import base64, json, sys
+model, effort, consulta, img, tipo = sys.argv[1:6]
+content = []
+if img:
+    content.append({"type": "image", "source": {"type": "base64", "media_type": tipo,
+                    "data": base64.b64encode(open(img, "rb").read()).decode()}})
+content.append({"type": "text", "text": open(consulta, encoding="utf-8").read()})
+json.dump({"model": model, "max_tokens": 32000, "output_config": {"effort": effort},
+           "fallbacks": "default", "messages": [{"role": "user", "content": content}]}, sys.stdout)
+PY
+# La clave va por un descriptor, no en la línea de comandos (ps la mostraría)
+http=$(curl -sS --max-time 420 -o "$WORK/respuesta.json" -w '%{http_code}' https://api.anthropic.com/v1/messages \
+  -H @<(printf 'x-api-key: %s\n' "$API_KEY") \
+  -H "anthropic-version: 2026-10-21" \
+  -H "anthropic-beta: server-side-fallback-2026-07-01" \
+  -H "content-type: application/json" \
+  --data-binary @"$WORK/peticion.json" 2>"$WORK/curl.err")
 rc=$?
-# Quita avisos de Hermes antes del HTML (p. ej. "Primary auth failed — switching to fallback"),
-# la línea "session_id: ...", cercas ```html y cualquier <script> que se cuele
-raw=$(printf '%s\n' "$raw" | sed -E '/^session_id: /d; /^```(html|text)?[[:space:]]*$/d' | sed -n '/^[[:space:]]*</,$p')
+rm -f "$WORK/peticion.json"
+fin=$(jq -r '.stop_reason // empty' "$WORK/respuesta.json" 2>/dev/null)
+raw=$(jq -r '[.content[]? | select(.type == "text") | .text] | join("")' "$WORK/respuesta.json" 2>/dev/null)
+# Quita cercas ```html y cualquier <script> que se cuele; el HTML empieza en la primera etiqueta
+raw=$(printf '%s\n' "$raw" | sed -E '/^```(html|text)?[[:space:]]*$/d' | sed -n '/^[[:space:]]*</,$p')
 body=$(printf '%s\n' "$raw" | sed '/^===GUION===/,$d' | sed -E 's#</?script[^>]*>##gI')
 guion=$(printf '%s\n' "$raw" | sed -n '/^===GUION===/,$p' | sed '1d')
 
-if [[ $rc -ne 0 || -z "${body//[[:space:]]/}" ]]; then
-  notify -u critical "Explicar: falló" "Hermes no respondió (código $rc)"
+if [[ $rc -ne 0 || $http != 200 || -z "${body//[[:space:]]/}" ]]; then
+  motivo=$(jq -r '.error.message // empty' "$WORK/respuesta.json" 2>/dev/null)
+  [[ $fin == refusal ]] && motivo="el modelo rechazó la petición"
+  notify -u critical "Explicar: falló" "${motivo:-Claude no respondió (HTTP $http, curl $rc)}"
   exit 1
 fi
+[[ $fin == max_tokens ]] && notify "Explicar" "La respuesta se cortó por largo"
 
 # Tema elegido por el modelo (validado) y color de acento opcional
 tema=$(grep -oP '<meta name="tema" content="\K[a-z]+' <<<"$body" | head -1)
@@ -353,7 +389,7 @@ cat > "$file" <<EOF
 <main>
 $body
 </main>
-<p class="meta">$(date '+%d/%m/%Y %H:%M') · ${MODEL:-modelo de Hermes} · tema $tema · clic en un diagrama para ampliarlo · Esc cierra y calla la voz</p>
+<p class="meta">$(date '+%d/%m/%Y %H:%M') · $MODEL · tema $tema · clic en un diagrama para ampliarlo · Esc cierra y calla la voz</p>
 <script src=".lib/hljs.js"></script>
 <script src=".lib/mermaid.min.js"></script>
 <script>

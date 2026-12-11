@@ -10,11 +10,13 @@ EXPLICAR_VOICE=Leda
 #EXPLICAR_TTS_MODEL=gemini-3.8-flash-tts
 #EXPLICAR_STYLE=profesora joven y entusiasta explicando a un amigo, cálida y clara
 
-# Modelo que escribe la lámina y el guion (vía Hermes Agent)
-# Sin modelo ni proveedor se usa el de tu perfil de Hermes
-#EXPLICAR_MODEL=anthropic/claude-sonnet-5.5
-#EXPLICAR_PROVIDER=nous
-#EXPLICAR_REASONING=medium
+# Claude (API de Anthropic) escribe la lámina y el guion.
+# Clave: ANTHROPIC_API_KEY=… aquí o en tu entorno, o una referencia de Muster que se
+# inyecta al arrancar sin escribirla en disco:
+#EXPLICAR_MUSTER_REF=native://grupo/ANTHROPIC_API_KEY
+#EXPLICAR_MUSTER_AGENT=claude
+#EXPLICAR_MODEL=claude-opus-5-5
+#EXPLICAR_EFFORT=medium
 # Voz de respaldo si Gemini falla: un comando que recibe la ruta del guion
 #EXPLICAR_VOZ_RESPALDO=voz-local
 
