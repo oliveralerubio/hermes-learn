@@ -1,6 +1,6 @@
 # hermes-learn
 
-> Copia algo que no entiendes, pulsa una tecla, y una profe te lo explica: **lo ves** en una lámina visual y **lo escuchas** a la vez.
+> Copia algo que no entiendes, pulsa una tecla, y un experto te lo explica: **lo ves** en una lámina visual y **lo escuchas** a la vez.
 
 `hermes-learn` es un atajo de escritorio (pensado para Linux con Wayland/Hyprland) que toma lo último del portapapeles, sea texto, código, un error o una captura de pantalla, y:
 
@@ -22,7 +22,7 @@ Son dos canales de aprendizaje al mismo tiempo: vista y oído.
 - **8 temas que elige el modelo según el asunto:** `papel` (cuaderno), `pizarra` (tiza), `blueprint` (plano técnico), `pastel`, `neon` (synthwave), `revista` (editorial), `terminal` (fósforo verde) y `noche`. Rota para no repetir, y puede ajustar el color de acento (por ejemplo, azul React o amarillo JS).
 - **Diagramas legibles.** Si un diagrama horizontal no cabe, se redibuja en vertical. Al hacer clic se abre un visor a pantalla completa con zoom (rueda o `+ - 0`) y arrastre.
 - **Componentes animados:** pasos que se reproducen uno a uno, una terminal que se escribe sola, nodos que aparecen en orden y flechas en movimiento.
-- **Voz configurable.** Puede ser cualquier voz de Gemini o una propia hecha con *Voice design* (`scripts/create_voice.py`). Por defecto es una profe joven con acento latino neutro de doblaje.
+- **Voz configurable.** Puede ser cualquier voz de Gemini o una propia hecha con *Voice design* (`scripts/create_voice.py`). Por defecto suena como el narrador experto de un buen podcast de divulgación.
 - **Funciona sin internet para el HTML.** Mermaid, highlight.js y las fuentes se guardan en local.
 - **Historial.** Cada explicación queda en `~/Explicaciones/` (`.html`, `.guion.txt` y `.wav`).
 - `Esc` cierra la ventana y la voz se calla.
@@ -71,7 +71,7 @@ Todo se configura en `~/.config/hermes-learn/config` o con variables de entorno 
 |---|---|---|
 | `GEMINI_API_KEY` | — | Voz (Gemini TTS) |
 | `EXPLICAR_VOICE` | `Leda` | Voz prediseñada o `voice_…` propia |
-| `EXPLICAR_STYLE` | profe joven, cálida | Estilo de locución |
+| `EXPLICAR_STYLE` | narrador experto de podcast | Estilo de locución |
 | `ANTHROPIC_API_KEY` | — | Clave de Claude |
 | `EXPLICAR_MUSTER_REF` | (vacío) | Referencia de Muster con la clave, si no está en `ANTHROPIC_API_KEY` |
 | `EXPLICAR_MODEL` | `claude-opus-5-5` | Modelo que escribe la lámina |

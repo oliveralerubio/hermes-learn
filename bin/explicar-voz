@@ -29,8 +29,8 @@ MODEL = cfg("EXPLICAR_TTS_MODEL", MODEL)
 # o una voz prediseñada de Gemini. Si falla, se usa la de respaldo.
 VOICE = cfg("EXPLICAR_VOICE", "Leda")
 FALLBACK_VOICE = cfg("EXPLICAR_FALLBACK_VOICE", "Leda")  # "Youthful"
-STYLE = cfg("EXPLICAR_STYLE", "profesora joven y entusiasta explicando a un amigo, cálida, clara, "
-            "ritmo pausado y natural, con énfasis en las ideas clave")
+STYLE = cfg("EXPLICAR_STYLE", "narrador experto de un buen podcast de divulgación: seguro, con energía "
+            "y criterio, ritmo natural y variado, enfatiza las ideas clave sin sonar a clase infantil")
 RATE = 24000
 PIDFILE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "explicar", "voz.pid")
 

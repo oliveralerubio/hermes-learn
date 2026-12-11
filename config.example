@@ -8,7 +8,7 @@ GEMINI_API_KEY=
 # prediseñada de Gemini: Leda, Kore, Aoede, Achernar, Sulafat...
 EXPLICAR_VOICE=Leda
 #EXPLICAR_TTS_MODEL=gemini-3.8-flash-tts
-#EXPLICAR_STYLE=profesora joven y entusiasta explicando a un amigo, cálida y clara
+#EXPLICAR_STYLE=narrador experto de un buen podcast de divulgación, seguro y con energía
 
 # Claude (API de Anthropic) escribe la lámina y el guion.
 # Clave: ANTHROPIC_API_KEY=… aquí o en tu entorno, o una referencia de Muster que se
